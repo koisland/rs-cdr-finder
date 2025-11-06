@@ -6,13 +6,17 @@ use std::{
 };
 
 use clap::Parser;
-use eyre::bail;
+use eyre::{Context, bail};
 use flate2::read::GzDecoder;
 use itertools::Itertools;
+use noodles::{
+    bgzf::{self, io::IndexedReader},
+    fasta,
+};
 use ordered_float::OrderedFloat;
 use rust_lapper::{Interval, Lapper};
 
-use crate::cli::CliPileup;
+use crate::{cli::CliPileup, plot::Label};
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct AvgCpGInfo {
@@ -25,7 +29,7 @@ pub(crate) type ChromBinItvs = HashMap<String, Lapper<u64, AvgCpGInfo>>;
 
 pub fn read_methyl(
     infile: impl AsRef<Path>,
-    bed: &HashMap<String, Lapper<u64, ()>>,
+    bed: &HashMap<String, Lapper<u64, Option<Label>>>,
 ) -> eyre::Result<ChromItvs> {
     let is_gzip = infile.as_ref().ends_with("gz");
     let file = File::open(infile)?;
@@ -35,7 +39,7 @@ pub fn read_methyl(
         Box::new(BufReader::new(file)) as Box<dyn BufRead>
     };
     let mut chrom_itvs: ChromItvs = HashMap::new();
-    let null_bed: Lapper<u64, ()> = Lapper::new(vec![]);
+    let null_bed: Lapper<u64, Option<Label>> = Lapper::new(vec![]);
 
     for line in reader.lines().map_while(Result::ok) {
         // https://nanoporetech.github.io/modkit/intro_pileup.html#bedmethyl-column-descriptions
@@ -146,28 +150,42 @@ pub fn bin_methyl(chrom_itvs: ChromItvs, window: u64) -> eyre::Result<ChromBinIt
     Ok(binned_chrom_itvs)
 }
 
-pub fn read_bed(bed: impl AsRef<Path>) -> eyre::Result<HashMap<String, Lapper<u64, ()>>> {
+pub fn read_bed(
+    bed: impl AsRef<Path>,
+) -> eyre::Result<HashMap<String, Lapper<u64, Option<Label>>>> {
     let bed_reader = BufReader::new(File::open(bed)?);
-    let mut itvs: HashMap<String, Lapper<u64, ()>> = HashMap::new();
+    let mut itvs: HashMap<String, Lapper<u64, Option<Label>>> = HashMap::new();
     for line in bed_reader.lines().map_while(Result::ok) {
-        let [chrom, start, stop] = line.trim().split('\t').collect_vec()[0..3] else {
-            continue;
+        let elems = line.trim().split('\t').collect_vec();
+        let (chrom, start, stop, name, item_rgb) = match elems.len() {
+            3 => (elems[0], elems[1], elems[2], None, None),
+            4..9 => (elems[0], elems[1], elems[2], Some(elems[3]), None),
+            9.. => (elems[0], elems[1], elems[2], Some(elems[3]), Some(elems[8])),
+            _ => bail!("Invalid BED format for {line}"),
         };
         let start = start.parse::<u64>()?;
         let stop = stop.parse::<u64>()?;
+        let label = if let (Some(name), Some(item_rgb)) = (name, item_rgb) {
+            Some(Label {
+                color: item_rgb.to_owned(),
+                label: name.to_owned(),
+            })
+        } else {
+            None
+        };
         itvs.entry(chrom.to_owned())
             .and_modify(|itree| {
                 itree.insert(Interval {
                     start,
                     stop,
-                    val: (),
+                    val: label.clone(),
                 })
             })
             .or_insert_with(|| {
                 Lapper::new(vec![Interval {
                     start,
                     stop,
-                    val: (),
+                    val: label,
                 }])
             });
     }
@@ -197,4 +215,89 @@ pub fn run_pileup(
     ]);
     let CliPileup::Pileup(pileup) = cli_pileup;
     pileup.run().unwrap();
+}
+
+pub enum FastaReader {
+    Bgzip(fasta::io::Reader<IndexedReader<File>>),
+    Standard(fasta::io::Reader<BufReader<File>>),
+}
+
+pub struct FastaHandle {
+    pub reader: FastaReader,
+    pub fai: fasta::fai::Index,
+}
+
+impl FastaHandle {
+    pub fn new(infile: impl AsRef<Path>) -> eyre::Result<Self> {
+        let (fai, gzi) = Self::get_faidx(&infile)?;
+        let fh = Self::read_fa(&infile, gzi.as_ref())?;
+        Ok(Self { reader: fh, fai })
+    }
+
+    fn get_faidx(
+        fa: &impl AsRef<Path>,
+    ) -> eyre::Result<(fasta::fai::Index, Option<bgzf::gzi::Index>)> {
+        // https://www.ginkgobioworks.com/2023/03/17/even-more-rapid-retrieval-from-very-large-files-with-rust/
+        let fa_path = fa.as_ref().canonicalize()?;
+        let is_bgzipped = fa_path.extension().and_then(|e| e.to_str()) == Some("gz");
+        let mut fai_fname = fa_path.clone();
+        fai_fname.as_mut_os_string().push(".fai");
+
+        let fai = fasta::fai::fs::read(fai_fname);
+        if is_bgzipped {
+            let index_reader = bgzf::io::indexed_reader::Builder::default()
+                .build_from_path(fa)
+                .with_context(|| format!("Failed to read gzi for {fa_path:?}"))?;
+            let gzi = index_reader.index().clone();
+
+            if let Ok(fai) = fai {
+                log::debug!("Existing fai index found for {fa_path:?}");
+                return Ok((fai, Some(gzi)));
+            }
+            log::debug!("No existing faidx for {fa_path:?}. Generating...");
+            let mut records = Vec::new();
+            let mut indexer = fasta::io::Indexer::new(index_reader);
+            while let Some(record) = indexer.index_record()? {
+                records.push(record);
+            }
+
+            Ok((fasta::fai::Index::from(records), Some(gzi)))
+        } else {
+            if let Ok(fai) = fai {
+                return Ok((fai, None));
+            }
+            log::debug!("No existing faidx for {fa_path:?}. Generating...");
+            Ok((fasta::fs::index(fa)?, None))
+        }
+    }
+
+    pub fn fetch(&mut self, ctg_name: &str, start: u32, stop: u32) -> eyre::Result<fasta::Record> {
+        let start_pos = noodles::core::Position::new(start.clamp(1, u32::MAX) as usize).unwrap();
+        let stop_pos = noodles::core::Position::new(stop.clamp(1, u32::MAX) as usize).unwrap();
+        let region = noodles::core::Region::new(ctg_name, start_pos..=stop_pos);
+        match &mut self.reader {
+            FastaReader::Bgzip(reader) => Ok(reader.query(&self.fai, &region)?),
+            FastaReader::Standard(reader) => Ok(reader.query(&self.fai, &region)?),
+        }
+    }
+
+    fn read_fa(
+        fa: &impl AsRef<Path>,
+        fa_gzi: Option<&bgzf::gzi::Index>,
+    ) -> eyre::Result<FastaReader> {
+        let fa_file = std::fs::File::open(fa);
+        if let Some(fa_gzi) = fa_gzi {
+            Ok(FastaReader::Bgzip(
+                fa_file
+                    .map(|file| IndexedReader::new(file, fa_gzi.clone()))
+                    .map(fasta::io::Reader::new)?,
+            ))
+        } else {
+            Ok(FastaReader::Standard(
+                fa_file
+                    .map(std::io::BufReader::new)
+                    .map(fasta::io::Reader::new)?,
+            ))
+        }
+    }
 }

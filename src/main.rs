@@ -1,14 +1,17 @@
 use clap::Parser;
+use rust_lapper::Interval;
 
 use crate::{
     hmm::find_peaks,
     io::{bin_methyl, read_bed, read_methyl, run_pileup},
-    plot::plot_cpg,
+    partition::get_self_identical_regions,
+    plot::{Label, plot_cpg},
 };
 
 mod cli;
 mod hmm;
 mod io;
+mod partition;
 mod plot;
 
 fn main() -> eyre::Result<()> {
@@ -29,14 +32,37 @@ fn main() -> eyre::Result<()> {
     let bed = read_bed(args.bed)?;
     let chrom_itvs = read_methyl(args.pileup, &bed)?;
     let chrom_bin_itvs = bin_methyl(chrom_itvs, args.window_size)?;
-
-    let peaks = find_peaks(&bed, &chrom_bin_itvs);
+    let rm_itvs = args.rm.map(|rm| read_bed(rm)).transpose()?;
 
     for (chrom, bin_itvs) in chrom_bin_itvs.iter() {
         let max_cov = bin_itvs.iter().max_by_key(|x| x.val.cov).unwrap().val.cov;
+        let rm_chrom_itvs = rm_itvs.as_ref().and_then(|itvs| itvs.get(chrom));
+
         for itv in bed.get(chrom).unwrap().iter() {
+            let annot_itvs = if let Some(rm_chrom_itvs) = rm_chrom_itvs {
+                Box::new(rm_chrom_itvs.find(itv.start, itv.stop).map(|itv| Interval {
+                    start: itv.start,
+                    stop: itv.stop,
+                    val: itv.val.clone().expect("RM interval with no label."),
+                })) as Box<dyn Iterator<Item = Interval<u64, Label>>>
+            } else {
+                Box::new(get_self_identical_regions(
+                    &args.fasta,
+                    Interval {
+                        start: itv.start.try_into()?,
+                        stop: itv.stop.try_into()?,
+                        val: chrom.to_owned(),
+                    },
+                    args.window_size.try_into()?,
+                    0,
+                    95.0,
+                )?)
+            };
+            // Find peaks within self-identical intervals.
+
             plot_cpg(
                 bin_itvs.find(itv.start, itv.stop),
+                annot_itvs,
                 chrom,
                 itv.start as f32..itv.stop as f32,
                 *max_cov,

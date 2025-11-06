@@ -10,7 +10,9 @@ flate2 = "1.1.5"
 itertools = "0.14.0"
 log = "0.4.28"
 mod_kit = { git = "https://github.com/nanoporetech/modkit.git", tag = "v0.5.0", version = "0.5.0" }
+rs-moddotplot = { git = "https://github.com/logsdon-lab/rs-moddotplot.git", rev = "e6439eaf7eeeba8702c12e0e4347c2127974d5f6", version = "0.1.0" }
 ordered-float = "5.1.0"
 plotters = "0.3.7"
 rust-lapper = "1.2.0"
 simple_logger = "5.1.0"
+noodles = { version = "0.101.0", features = ["bgzf", "core", "fasta"] }

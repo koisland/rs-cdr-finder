@@ -20,6 +20,14 @@ pub struct Cli {
     /// Input fasta
     #[arg(short, long)]
     pub fasta: PathBuf,
+    /// RepeatMasker BED4 or BED9.
+    /// If provided, restricts search to rows where 4th column is 'ALR/Alpha'.
+    #[arg(
+        short = 'a',
+        long,
+        default_value = "/home/koisland/Projects/rs-cdr-finder/tests/data/bed/CHM13_asat.bed"
+    )]
+    pub rm: Option<PathBuf>,
     /// Output pileup.
     /// * https://nanoporetech.github.io/modkit/intro_pileup.html#bedmethyl-column-descriptions
     #[arg(short, long, default_value = "out.bed")]

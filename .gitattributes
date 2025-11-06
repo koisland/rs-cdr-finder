@@ -3,3 +3,4 @@ tests/data/bam/CHM13_chr8_chr21.bam.bai filter=lfs diff=lfs merge=lfs -text
 tests/data/bed/CHM13_cen_500kbp.bed filter=lfs diff=lfs merge=lfs -text
 tests/data/fa/CHM13_chr8_chr21.fa filter=lfs diff=lfs merge=lfs -text
 tests/data/fa/CHM13_chr8_chr21.fa.fai filter=lfs diff=lfs merge=lfs -text
+tests/data/bed/CHM13_asat.bed filter=lfs diff=lfs merge=lfs -text
