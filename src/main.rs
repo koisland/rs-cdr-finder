@@ -2,14 +2,14 @@ use clap::Parser;
 use rust_lapper::Interval;
 
 use crate::{
-    hmm::find_peaks,
+    peaks::find_peaks,
     io::{bin_methyl, read_bed, read_methyl, run_pileup},
     partition::get_self_identical_regions,
     plot::{Label, plot_cpg},
 };
 
 mod cli;
-mod hmm;
+mod peaks;
 mod io;
 mod partition;
 mod plot;

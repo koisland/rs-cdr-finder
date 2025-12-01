@@ -15,8 +15,4 @@ ordered-float = "5.1.0"
 plotters = "0.3.7"
 rust-lapper = "1.2.0"
 noodles = { version = "0.101.0", features = ["bgzf", "core", "fasta"] }
-hmmm = "*"
-ndarray = "0.13.1"
-rand = "0.7.3"
 find_peaks = "0.1.5"
-strum = { version = "0.27", features = ["derive"] }
