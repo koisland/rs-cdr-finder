@@ -15,8 +15,17 @@ mod partition;
 mod plot;
 
 fn main() -> eyre::Result<()> {
-    // let args = cli::Cli::parse();
-    let args = cli::Cli::parse_from(["", "--fasta", "tests/data/fa/CHM13_chr8_chr21.fa"]);
+    let args = cli::Cli::parse();
+
+    // let args = cli::Cli::parse_from([
+    //     "",
+    //     "--fasta",
+    //     "tests/data/fa/CHM13_chr8_chr21.fa",
+    //     "--bed",
+    //     "tests/data/bed/CHM13_cen_500kbp.bed",
+    //     "--bam",
+    //     "tests/data/bam/CHM13_chr8_chr21.bam",
+    // ]);
 
     // Generate 5mC pileup with modkit.
     if !args.pileup.exists() {
@@ -39,14 +48,17 @@ fn main() -> eyre::Result<()> {
         let rm_chrom_itvs = rm_itvs.as_ref().and_then(|itvs| itvs.get(chrom));
 
         for itv in bed.get(chrom).unwrap().iter() {
-            let annot_itvs = if let Some(rm_chrom_itvs) = rm_chrom_itvs {
-                Box::new(rm_chrom_itvs.find(itv.start, itv.stop).map(|itv| Interval {
-                    start: itv.start,
-                    stop: itv.stop,
-                    val: itv.val.clone().expect("RM interval with no label."),
-                })) as Box<dyn Iterator<Item = Interval<u64, Label>>>
+            let annot_itvs: Vec<Interval<u64, Label>> = if let Some(rm_chrom_itvs) = rm_chrom_itvs {
+                rm_chrom_itvs
+                    .find(itv.start, itv.stop)
+                    .map(|itv| Interval {
+                        start: itv.start,
+                        stop: itv.stop,
+                        val: itv.val.clone().expect("RM interval with no label."),
+                    })
+                    .collect()
             } else {
-                Box::new(get_self_identical_regions(
+                get_self_identical_regions(
                     &args.fasta,
                     Interval {
                         start: itv.start.try_into()?,
@@ -56,13 +68,25 @@ fn main() -> eyre::Result<()> {
                     args.window_size.try_into()?,
                     0,
                     95.0,
-                )?)
+                )?
+                .collect()
             };
             // Find peaks within self-identical intervals.
+            for itv in annot_itvs.iter() {
+                let peaks = find_peaks(
+                    Interval {
+                        start: itv.start,
+                        stop: itv.stop,
+                        val: chrom.as_str(),
+                    },
+                    &chrom_bin_itvs,
+                    4364564646453322432,
+                );
+            }
 
             plot_cpg(
                 bin_itvs.find(itv.start, itv.stop),
-                annot_itvs,
+                annot_itvs.into_iter(),
                 chrom,
                 itv.start as f32..itv.stop as f32,
                 *max_cov,

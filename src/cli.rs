@@ -4,18 +4,10 @@ use std::path::PathBuf;
 #[derive(Debug, clap::Parser)]
 pub struct Cli {
     /// Input BAM.
-    #[arg(
-        short,
-        long,
-        default_value = "/home/koisland/Projects/rs-cdr-finder/tests/data/bam/CHM13_chr8_chr21.bam"
-    )]
+    #[arg(short, long)]
     pub bam: PathBuf,
     /// BED file to restrict search. Generally, the centromere region.
-    #[arg(
-        short = 'r',
-        long,
-        default_value = "/home/koisland/Projects/rs-cdr-finder/tests/data/bed/CHM13_cen_500kbp.bed"
-    )]
+    #[arg(short = 'r', long)]
     pub bed: PathBuf,
     /// Input fasta
     #[arg(short, long)]
@@ -25,7 +17,7 @@ pub struct Cli {
     #[arg(
         short = 'a',
         long,
-        default_value = "/home/koisland/Projects/rs-cdr-finder/tests/data/bed/CHM13_asat.bed"
+        // default_value = "/home/koisland/Projects/rs-cdr-finder/tests/data/bed/CHM13_asat.bed"
     )]
     pub rm: Option<PathBuf>,
     /// Output pileup.

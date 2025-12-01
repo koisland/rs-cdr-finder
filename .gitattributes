@@ -4,3 +4,15 @@ tests/data/bed/CHM13_cen_500kbp.bed filter=lfs diff=lfs merge=lfs -text
 tests/data/fa/CHM13_chr8_chr21.fa filter=lfs diff=lfs merge=lfs -text
 tests/data/fa/CHM13_chr8_chr21.fa.fai filter=lfs diff=lfs merge=lfs -text
 tests/data/bed/CHM13_asat.bed filter=lfs diff=lfs merge=lfs -text
+tests/data/bam/NA19238_haplotype1-0000008_6189519-9889168.bam.bai filter=lfs diff=lfs merge=lfs -text
+tests/data/bam/HG01457_haplotype2-0000123_4209284-6814733.bam filter=lfs diff=lfs merge=lfs -text
+tests/data/bam/HG01457_haplotype2-0000123_4209284-6814733.bam.bai filter=lfs diff=lfs merge=lfs -text
+tests/data/bam/HG03452_haplotype1-0000033_2650660-6441692.bam filter=lfs diff=lfs merge=lfs -text
+tests/data/bam/HG03452_haplotype1-0000033_2650660-6441692.bam.bai filter=lfs diff=lfs merge=lfs -text
+tests/data/bam/NA19238_haplotype1-0000008_6189519-9889168.bam filter=lfs diff=lfs merge=lfs -text
+tests/data/fa/HG01457_haplotype2-0000123.fa filter=lfs diff=lfs merge=lfs -text
+tests/data/fa/HG01457_haplotype2-0000123.fa.fai filter=lfs diff=lfs merge=lfs -text
+tests/data/fa/HG03452_haplotype1-0000033.fa filter=lfs diff=lfs merge=lfs -text
+tests/data/fa/HG03452_haplotype1-0000033.fa.fai filter=lfs diff=lfs merge=lfs -text
+tests/data/fa/NA19238_haplotype1-0000008.fa filter=lfs diff=lfs merge=lfs -text
+tests/data/fa/NA19238_haplotype1-0000008.fa.fai filter=lfs diff=lfs merge=lfs -text
